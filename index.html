@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sea programming language — Lua-like syntax, Go-like concurrency</title>
+<meta name="description" content="Sea is a small scripting language with Lua-like syntax and Go-like concurrency (goroutines, channels, select). Register VM in C, reference counting without a tracing GC, optional JIT.">
+<meta name="keywords" content="Sea language, Sea lang, scripting language, programming language, Lua, Go, goroutines, channels, virtual machine, JIT, C">
+<link rel="canonical" href="https://dopsilva.github.io/sea/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Sea programming language">
+<meta property="og:description" content="A small scripting language with Lua-like syntax and Go-like concurrency. Register VM in C, refcounting, optional JIT.">
+<meta property="og:url" content="https://dopsilva.github.io/sea/">
+<meta name="twitter:card" content="summary">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "Sea",
+  "alternateName": ["Sea lang", "Sea programming language"],
+  "description": "A small scripting language with Lua-like syntax and Go-like concurrency, compiled to bytecode for a register-based VM written in C, with an optional JIT.",
+  "codeRepository": "https://github.com/dopsilva/sea",
+  "programmingLanguage": "C",
+  "license": "https://opensource.org/licenses/BSD-3-Clause",
+  "author": {"@type": "Person", "name": "dopsilva", "url": "https://github.com/dopsilva"},
+  "url": "https://dopsilva.github.io/sea/"
+}
+</script>
+<style>
+  :root { --bg:#0b1622; --fg:#e6edf3; --muted:#9fb0c0; --accent:#38bdf8; --card:#122233; --code:#0f1d2b; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:860px; margin:0 auto; padding:48px 22px 64px; }
+  h1 { font-size:2.6rem; margin:0 0 6px; letter-spacing:-.02em; }
+  h1 span { color:var(--accent); }
+  .tag { color:var(--muted); font-size:1.15rem; margin:0 0 28px; }
+  h2 { margin-top:44px; font-size:1.4rem; border-bottom:1px solid #1f3346; padding-bottom:6px; }
+  a { color:var(--accent); }
+  .btns a { display:inline-block; margin:0 10px 10px 0; padding:10px 18px; border-radius:8px; background:var(--accent); color:#04121e; text-decoration:none; font-weight:600; }
+  .btns a.alt { background:transparent; color:var(--accent); border:1px solid var(--accent); }
+  pre { background:var(--code); padding:16px 18px; border-radius:10px; overflow-x:auto; font-size:.88rem; line-height:1.5; border:1px solid #1f3346; }
+  code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
+  ul { padding-left:1.2em; } li { margin:6px 0; }
+  table { border-collapse:collapse; width:100%; font-size:.95rem; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid #1f3346; }
+  th { color:var(--muted); font-weight:600; }
+  footer { margin-top:56px; color:var(--muted); font-size:.9rem; }
+</style>
+</head>
+<body>
+<main>
+<h1><span>Sea</span> programming language</h1>
+<p class="tag">A small scripting language with Lua-like syntax and Go-like concurrency. Bytecode for a register-based VM written in C, reference counting instead of a tracing GC, and an optional JIT.</p>
+
+<p class="btns">
+  <a href="https://github.com/dopsilva/sea">Source on GitHub</a>
+  <a class="alt" href="https://github.com/dopsilva/sea/blob/main/docs/tour.md">Language tour</a>
+  <a class="alt" href="https://github.com/dopsilva/sea/releases">Releases</a>
+</p>
+
+<pre><code>local function fetch(id)
+    if id % 4 == 0 then return error("item " .. id .. " not found") end
+    return {id = id, price = id * 2.5}
+end
+
+local results = chan(10)
+for id = 1, 6 do
+    go (function()
+        local item = fetch(id)          -- each goroutine sees its own `id`
+        if is_error(item) then results &lt;- item.message
+        else results &lt;- string.format("item %d: %.2f", item.id, item.price) end
+    end)()
+end
+for i = 1, 6 do print(&lt;-results) end</code></pre>
+
+<h2>Highlights</h2>
+<ul>
+  <li><strong>Familiar syntax</strong> — Lua-style blocks, closures, multiple returns, varargs.</li>
+  <li><strong>Concurrency</strong> — goroutines on an M:N scheduler, buffered and unbuffered channels, <code>select</code>, mutexes and wait groups.</li>
+  <li><strong>Errors as values</strong> — <code>error()</code>, <code>is_error()</code>, the <code>?</code> operator, plus <code>defer</code>, <code>panic</code> and <code>recover</code>.</li>
+  <li><strong>No tracing GC</strong> — reference counting plus a cycle collector.</li>
+  <li><strong>Fast</strong> — NaN-boxed values, computed-goto dispatch, an optimizing compiler and an optional JIT (libgccjit) that speeds hot numeric code up 2–4×.</li>
+  <li><strong>Batteries included</strong> — string, regex, I/O, networking, time, bigint and more; libraries for JSON, YAML, TOML, CSV, XML, HTTP, WebSocket, TLS, JWT, SSH, SQLite, DuckDB and numeric kernels.</li>
+  <li><strong>Tooling</strong> — formatter, linter (<code>sea check</code>), test runner with coverage, profiler, docs generator, package manager, standalone executables and a language server.</li>
+</ul>
+
+<h2>Quick start</h2>
+<p>Linux and macOS, x86-64 or ARM64. Needs GCC or Clang and GNU Make.</p>
+<pre><code>git clone https://github.com/dopsilva/sea
+cd sea
+make                                  # build bin/sea
+bin/sea examples/nbody/nbody.sea      # run a program
+bin/sea                               # interactive REPL
+sudo make install                     # /usr/local/bin/sea</code></pre>
+
+<h2>Performance</h2>
+<p>Wall-clock time, lower is better (from <a href="https://github.com/dopsilva/sea/blob/main/docs/benchmarks.md">benchmarks.md</a>):</p>
+<table>
+  <tr><th>Benchmark</th><th>Sea</th><th>Sea + JIT</th><th>Lua 5.4</th><th>Python 3.12</th></tr>
+  <tr><td>Insertion sort, 10K numbers</td><td>837 ms</td><td>246 ms</td><td>777 ms</td><td>7.96 s</td></tr>
+  <tr><td>Loop sum, 50M iterations</td><td>262 ms</td><td>78 ms</td><td>383 ms</td><td>6.86 s</td></tr>
+  <tr><td>Mandelbrot 400×400</td><td>410 ms</td><td>165 ms</td><td>518 ms</td><td>4.58 s</td></tr>
+</table>
+
+<h2>Documentation</h2>
+<ul>
+  <li><a href="https://github.com/dopsilva/sea/blob/main/docs/tour.md">Tour</a> — example-driven introduction</li>
+  <li><a href="https://github.com/dopsilva/sea/blob/main/docs/reference.md">Reference</a> — syntax, operators, built-ins and standard library</li>
+  <li><a href="https://github.com/dopsilva/sea/blob/main/docs/libs.md">Libraries</a> — JSON, HTTP, SQLite, DuckDB and more</li>
+  <li><a href="https://github.com/dopsilva/sea/blob/main/docs/memory.md">Memory model</a> — reference counting without a GC</li>
+  <li><a href="https://github.com/dopsilva/sea/blob/main/docs/architecture.md">Architecture</a> — compiler, VM, scheduler</li>
+  <li><a href="https://github.com/dopsilva/sea/blob/main/docs/sea-for-ai.md">Sea for AI assistants</a></li>
+  <li><a href="https://github.com/dopsilva/sea/tree/main/examples">30 runnable examples</a></li>
+</ul>
+
+<footer>Sea is open source under the BSD-3-Clause license · <a href="https://github.com/dopsilva/sea">github.com/dopsilva/sea</a></footer>
+</main>
+</body>
+</html>
