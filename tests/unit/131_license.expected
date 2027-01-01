@@ -56,6 +56,7 @@ run.sh
 src/a.c
 src/a.h
 changed 5 of 6 files | license: skipped src/other.c (it has another copyright notice; -force to add anyway)
+[0] all 5 files have the header (1 skipped) | license: skipped src/other.c (it has another copyright notice; -force to add anyway)
 -- Copyright (c) 2025-2026 Ana Silva
 -- SPDX-License-Identifier: Apach
 true	false

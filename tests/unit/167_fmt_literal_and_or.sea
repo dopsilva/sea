@@ -1,0 +1,47 @@
+-- Copyright (c) 2026 The Sea Authors
+-- SPDX-License-Identifier: BSD-3-Clause
+
+-- sea fmt: in an entry of a literal a line cannot start with `and` or `or` (the
+-- entry would end before it), so there they end the line. Inside parentheses, in
+-- the arguments of a call and in a function they start it, as everywhere else.
+
+local parser = require("sea/parser")
+
+local cond = "nome_comprido_de_verdade == \"/vazio/\" and \"um texto que ocupa a linha\" or \"outro texto que ocupa\""
+local src = string.join([
+    "local nome_comprido_de_verdade = \"x\"",
+    `local t = {a = ${cond}, b = 1}`,
+    `local m = ["a" = ${cond}, "b" = 1]`,
+    `local l = [${cond}, 1, 2]`,
+    `local p = {a = (${cond}), b = 1}`,
+    `local c = {a = tostring(${cond}), b = 1}`,
+    "local f = {",
+    "    a = function()",
+    `        local r = ${cond} .. " e mais"`,
+    "        return r",
+    "    end,",
+    "}",
+    "local s = {",
+    "    a = 1 and",
+    "        2 or",
+    "        3,",
+    "}",
+    "print(t.a, m, l, p.a, c.a, f.a(), s.a)",
+], "\n") .. "\n"
+
+local out = parser.format(src)
+print(out)
+print(parser.format(out) == out)
+
+-- what it wrote is the same tree, and runs
+local function show(node)
+    local kinds = []
+    parser.walk(node, function(n)
+        kinds[] = n.type
+        return true
+    end)
+    return string.join(kinds, " ")
+end
+print(show(parser.parse(out)) == show(parser.parse(src)))
+local run = load(out)?
+run()

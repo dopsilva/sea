@@ -44,6 +44,8 @@ print(run({"-l", "MIT", "-c", "Ana Silva", "-y", "2026", "-check"}))
 print(run({"-l", "MIT", "-c", "Ana Silva", "-y", "2026"}))
 print(run({"-l", "Apache-2.0", "-c", "Ana Silva", "-y", "2025-2026", "-check"}))
 print(run({"-l", "Apache-2.0", "-c", "Ana Silva", "-y", "2025-2026", "-update"}))
+-- whatever year a file has, when none is asked for
+print(run({"-l", "Apache-2.0", "-c", "Ana Silva", "-check"}))
 print(string.sub(fs.read(dir .. "/m.sea"), 1, 70))
 local p = process.run({SEA, "doc", "m.sea"}, {cwd = dir})
 print(string.contains(p.stdout, "m — a module"), string.contains(p.stdout, "Copyright"))

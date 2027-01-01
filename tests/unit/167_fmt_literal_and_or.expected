@@ -1,0 +1,43 @@
+local nome_comprido_de_verdade = "x"
+local t = {
+    a = nome_comprido_de_verdade == "/vazio/" and "um texto que ocupa a linha" or
+        "outro texto que ocupa",
+    b = 1,
+}
+local m = [
+    "a" = nome_comprido_de_verdade == "/vazio/" and "um texto que ocupa a linha" or
+        "outro texto que ocupa",
+    "b" = 1,
+]
+local l = [
+    nome_comprido_de_verdade == "/vazio/" and "um texto que ocupa a linha" or
+        "outro texto que ocupa",
+    1, 2,
+]
+local p = {
+    a = (nome_comprido_de_verdade == "/vazio/" and "um texto que ocupa a linha"
+        or "outro texto que ocupa"),
+    b = 1,
+}
+local c = {
+    a = tostring(nome_comprido_de_verdade == "/vazio/" and "um texto que ocupa a linha"
+        or "outro texto que ocupa"),
+    b = 1,
+}
+local f = {
+    a = function()
+        local r = nome_comprido_de_verdade == "/vazio/" and "um texto que ocupa a linha"
+            or "outro texto que ocupa" .. " e mais"
+        return r
+    end,
+}
+local s = {
+    a = 1 and
+        2 or
+        3,
+}
+print(t.a, m, l, p.a, c.a, f.a(), s.a)
+
+true
+true
+outro texto que ocupa	[="a" = "outro texto que ocupa", "b" = 1]	["outro texto que ocupa", 1, 2]	outro texto que ocupa	outro texto que ocupa	outro texto que ocupa e mais	2

@@ -884,6 +884,7 @@ typedef struct {
     int         width;        /* wrap one-line literals/calls/chains wider than this (0: never) */
     int         slack;        /* text that follows the expression on its line (` then`) */
     int         dry;          /* >0: a trial print whose output is thrown away */
+    bool        item;         /* in an entry of a literal, where a line cannot start with `and` / `or` */
     int         eq_pad;       /* spaces to add before the `=` of this statement (alignment) */
     bool        failed;
     char        err[256];
@@ -1300,9 +1301,10 @@ static bool binop_paren(Obj *binop, Obj *child, bool is_left) {
 
 static void print_paren(Printer *P, SeaValue v, bool paren) {
     paren = paren && !has_paren(as_node(v));
-    if (paren) outc(P, '(');
+    bool item = P->item;
+    if (paren) { outc(P, '('); P->item = false; }
     print_expr(P, v);
-    if (paren) outc(P, ')');
+    if (paren) { outc(P, ')'); P->item = item; }
 }
 
 static Obj *need(Printer *P, Obj *n, const char *field) {
@@ -1357,6 +1359,8 @@ static void print_args(Printer *P, Obj *call, bool force) {
     int prev_max = open;
     bool broke = false;
     bool prev_multi = false;       /* the argument before ends with `}`, `]` or `end` on its own line */
+    bool item = P->item;
+    P->item = false;
     for (uint32_t i = 0; a && i < a->len && !P->failed; i++) {
         Obj *arg = as_node(a->data[i]);
         int lo = arg ? min_line(arg, 0) : 0;
@@ -1378,6 +1382,7 @@ static void print_args(Printer *P, Obj *call, bool force) {
                       (is_type(arg, "table") || is_type(arg, "array_lit")) &&
                       memchr(P->buf + start, '\n', P->len - start) != NULL);
     }
+    P->item = item;
     if (broke) P->depth--;
     /* `)` on a line of its own */
     int end = node_end(call);
@@ -1614,10 +1619,12 @@ static void print_array(Printer *P, Obj *t) {
         int line = rows ? 0 : (e ? min_line(e, 0) : 0);
         if (line > 0) flush_before(P, line);
         begin_item(P, line);
+        size_t row_start = P->len;
         print_expr(P, elems->data[i]);
         uint32_t j = i + 1;
-        /* too wide for one line: fill each row up to the width */
-        while (rows && j < n && !P->failed && !is_type(e, "func") && !is_type(e, "table") &&
+        /* too wide for one line: fill each row up to the width; an element that broke has its own */
+        while (rows && j < n && !P->failed && !memchr(P->buf + row_start, '\n', P->len - row_start) &&
+               !is_type(e, "func") && !is_type(e, "table") &&
                !is_type(e, "array_lit") && !is_type(as_node(elems->data[j]), "func") &&
                !is_type(as_node(elems->data[j]), "table") && !is_type(as_node(elems->data[j]), "array_lit")) {
             if (!elem_fits(P, elems->data[j])) break;
@@ -1757,7 +1764,8 @@ static void print_expr(Printer *P, SeaValue v) {
     note_line(P, node_line(n));
     const char *type = tget_str(n, "type");
     bool user_paren = has_paren(n);
-    if (user_paren) outc(P, '(');
+    bool item = P->item;           /* restored at the end */
+    if (user_paren) { outc(P, '('); P->item = false; }
 
     if (strcmp(type, "nil") == 0) outs(P, "nil");
     else if (strcmp(type, "bool") == 0) outs(P, sea_is_truthy(tget(n, "value")) ? "true" : "false");
@@ -1765,12 +1773,16 @@ static void print_expr(Printer *P, SeaValue v) {
     else if (strcmp(type, "number") == 0) print_number_node(P, n);
     else if (strcmp(type, "string") == 0) print_string_node(P, n);
     else if (strcmp(type, "ident") == 0) print_name(P, tget_str(n, "name"), "variable");
-    else if (strcmp(type, "map_lit") == 0) print_map(P, n);
-    else if (strcmp(type, "array_lit") == 0) {
+    else if (strcmp(type, "map_lit") == 0) {
+        P->item = true;
+        print_map(P, n);
+    } else if (strcmp(type, "array_lit") == 0) {
+        P->item = true;
         print_array(P, n);
     } else if (strcmp(type, "template") == 0) {
         print_template(P, n);
     } else if (strcmp(type, "table") == 0) {
+        P->item = true;
         print_table(P, n);
     } else if (strcmp(type, "unop") == 0 || strcmp(type, "chan_recv") == 0) {
         bool recv = type[0] == 'c';
@@ -1796,10 +1808,12 @@ static void print_expr(Printer *P, SeaValue v) {
         Obj *l = need(P, n, "left"), *r = need(P, n, "right");
         if (!l || !r) goto done;
         if (binop_prec(op) == PR_NONE) { fail(P, "unknown binary operator '%s'", op ? op : "(none)"); goto done; }
-        /* `and` / `or` start the continuation line; the other operators end the line */
-        bool lead = strcmp(op, "and") == 0 || strcmp(op, "or") == 0;
+        /* `and` / `or` start the continuation line; the other operators end the line,
+         * and so do these two in an entry of a literal, which would end before them */
+        bool logic = strcmp(op, "and") == 0 || strcmp(op, "or") == 0;
+        bool lead = logic && !P->item;
         bool too_long = false;
-        if (lead && !P->dry && P->width > 0 && src_one_line(n)) {
+        if (logic && !P->dry && P->width > 0 && src_one_line(n)) {
             Snap sn = snap(P);
             P->dry++;
             print_paren(P, sea_obj_val(l), binop_paren(n, l, true));
@@ -1822,7 +1836,7 @@ static void print_expr(Printer *P, SeaValue v) {
             outc(P, ' ');
             print_paren(P, sea_obj_val(r), binop_paren(n, r, false));
             P->depth--;
-        } else if (src_break) {
+        } else if (src_break || too_long) {
             outc(P, ' ');
             outs(P, op);
             P->depth++;
@@ -1885,11 +1899,13 @@ static void print_expr(Printer *P, SeaValue v) {
     } else if (strcmp(type, "func") == 0) {
         outs(P, "function");
         print_params(P, n, 0);
+        P->item = false;
         print_func_rest(P, n);
     } else {
         fail(P, "'%s' is not an expression", type);
     }
 done:
+    P->item = item;
     if (user_paren) outc(P, ')');
     P->nest--;
 }

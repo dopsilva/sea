@@ -61,7 +61,8 @@ Layout rules: a table or array too wide for its line gets one field per row
 (scalar array elements fill rows instead); a call too wide has its arguments packed
 row by row up to the width (one per line, with `)` on its own line, when one is a
 function or a table); a long `and`/`or` chain breaks *before* the
-operator (other operators end the line); a broken `if`/`while` condition goes one
+operator (other operators end the line; in an entry of a `[...]` or `{...}` literal, which ends
+at the end of its line, `and`/`or` end it too); a broken `if`/`while` condition goes one
 level deeper than the body. Line breaks the source already has are kept.
 Consecutive one-line `local x = ...` / `x = ...` lines keep their `=` aligned
 where the author lined the values up (the formatter never imposes the columns).

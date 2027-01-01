@@ -28,7 +28,8 @@
 --                  and -check (which then only asks for some SPDX header)
 --   -c NAME        the copyright holder (default: git config user.name)
 --   -y YEAR        the year, or a range like 2025-2026 (default: this year)
---   -check         list the files without a (matching) header; exit 1 if any
+--   -check         list the files without a (matching) header; exit 1 if any. Without
+--                  -y any year will do: a file keeps the year it was written in
 --   -n             show what would change, change nothing
 --   -update        rewrite headers that differ
 --   -remove        remove the headers
@@ -53,6 +54,7 @@ end
 local license = nil
 local holder = nil
 local year = tostring(time.now():year())
+local any_year = true
 local mode = "add"
 local dry = false
 local force = false
@@ -74,6 +76,7 @@ while i <= len(os.args) - 1 do
         holder = value()
     elseif a == "-y" then
         year = value()
+        any_year = false
     elseif a == "-x" then
         excludes[] = value()
     elseif a == "-check" then
@@ -256,6 +259,9 @@ for _, f in files do
     if is_ours(c) then
         local current = c.text
         if not string.ends_with(current, "\n") then current = current .. "\n" end
+        if mode == "check" and any_year then
+            current = re.gsub("Copyright \\(c\\) [0-9]{4}(-[0-9]{4})?", current, "Copyright (c) " .. year)
+        end
         if mode == "remove" then
             local rest = string.sub(src, c.stop)
             if string.starts_with(rest, "\n") then rest = string.sub(rest, 2) end

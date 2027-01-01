@@ -6,6 +6,11 @@
 - Map literals with entries: `[k = v, ...]` (`[=]` stays the empty map). In `[...]` and `{...}` literals the commas may be
   left out when each entry is on its own line: an operand ends at the end of its line there (wrap a multi-line operand in
   parentheses). `sea fmt` and `sea/parser` know the new `map_lit` shape (`keys`, `vals`).
+- `sea fmt`: a long `and`/`or` chain in an entry of a `[...]` or `{...}` literal breaks after the operator; it broke
+  before it, and the result did not parse. An array element that broke over lines no longer shares its last row with
+  the next one, which a second run undid.
+- `utils/license/license.sea -check`: without `-y` a header of any year is accepted. It wanted this year's, so
+  `make test` began to fail on every January 1.
 
 - `libs/ssh`: an SSH 2 client in pure Sea (curve25519-sha256, ssh-ed25519, aes256-gcm, public-key login, `exec`), with
   `ssh.keygen`, `ssh.hostkey` and a small test server; checked against OpenSSH 9.7.
